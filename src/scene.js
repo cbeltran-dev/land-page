@@ -9,7 +9,7 @@ const BONE = new THREE.Color('#d9d0c1'), HOT = new THREE.Color('#ff4f14');
 
 /* Un encuadre por sección. sx: desplazamiento en pantalla · sun: [x, y, tamaño, opacidad, eclipse] */
 const VIEW = [
-  { yaw: 0.35, pitch: 0.2, dist: 10.2, fy: -0.12, sx: 0.15, sun: [0.64, 0.46, 0.66, 1, 0] },
+  { yaw: 0.35, pitch: 0.2, dist: 10.2, fy: -0.12, sx: 0.3, sun: [0.8, 0.5, 0.66, 1, 0] },
   { yaw: -0.55, pitch: 0.42, dist: 11.2, fy: 0.05, sx: 0.26, sun: [0.75, 0.42, 0.5, 0.75, 0.25] },
   { yaw: -0.8, pitch: 0.4, dist: 12.2, fy: 0, sx: 0.25, sun: [0.93, 0.32, 0.46, 0.45, 0.9] },
   { yaw: 0.4, pitch: 0.3, dist: 9, fy: 0, sx: -0.24, sun: [0.24, 0.5, 0.6, 0.85, 0.1] },
@@ -91,9 +91,11 @@ export function createScene(canvas, { sections, sun, still }) {
     called = mix(called, call, still ? 1 : 1 - exp(-dt * 5));
     mouse.sx += (mouse.x - mouse.sx) * 0.05; mouse.sy += (mouse.y - mouse.sy) * 0.05;
 
-    const dist = v.dist * (small ? 1.75 + 0.45 * clamp(1 - S) : 1), pitch = v.pitch + mouse.sy * 0.3;
+    // En la portada la figura se ajusta al hueco que deja el nombre
+    const cover = clamp(1 - S), fit = Math.max(1, H / W / 0.58) - 1;
+    const dist = v.dist * (small ? 1.75 + 0.45 * cover : 1 + fit * cover), pitch = v.pitch + mouse.sy * 0.3;
     camera.position.set(0, v.fy + sin(pitch) * dist, cos(pitch) * dist); camera.lookAt(0, v.fy, 0);
-    camera.setViewOffset(W, H, small ? 0 : -v.sx * W, small ? H * 0.19 : 0, W, H);
+    camera.setViewOffset(W, H, small ? 0 : -v.sx * W, small ? H * mix(0.19, -0.035, cover) : 0, W, H);
     group.rotation.y = v.yaw + mouse.sx * 0.7;
 
     const since = clock - tap;
@@ -114,8 +116,8 @@ export function createScene(canvas, { sections, sun, still }) {
     // El sol vive en CSS, detrás del nombre
     const st = sun.style, d = Math.min(W, H * 1.25);
     st.setProperty('--sx', `${(small ? 0.5 : sn[0]) * W - mouse.sx * 30}px`);
-    st.setProperty('--sy', `${(small ? 0.31 : sn[1]) * H - mouse.sy * 20}px`);
-    st.setProperty('--sd', `${sn[2] * d * (1 + called * 0.07) * ease(clamp(intro * 1.5)) * (small ? 1.3 : 1)}px`);
+    st.setProperty('--sy', `${(small ? mix(0.31, 0.535, cover) : sn[1]) * H - mouse.sy * 20}px`);
+    st.setProperty('--sd', `${sn[2] * d * (1 + called * 0.07) * ease(clamp(intro * 1.5)) * (small ? mix(1.3, 1.1, cover) : 1 / (1 + fit * cover))}px`);
     st.setProperty('--so', sn[3]); st.setProperty('--se', sn[4]);
     renderer.render(scene, camera);
   }

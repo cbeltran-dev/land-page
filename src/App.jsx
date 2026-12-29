@@ -66,7 +66,7 @@ export default function App() {
     <canvas ref={canvas} aria-hidden="true" />
 
     <header>
-      <a className="name" href="#inicio">César Beltrán</a>
+      <a className="name" href="#inicio" aria-label="CB, César Beltrán, ir al inicio">CB</a>
       <nav aria-label="Secciones"><a href="#perfil">Perfil</a><a href="#obra">Proyectos</a><a href="#trayectoria">Trayectoria</a></nav>
       <a className="write" href={mail}>Escríbeme</a>
     </header>
