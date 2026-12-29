@@ -1,7 +1,6 @@
 import { createRoot } from 'react-dom/client';
-import '@fontsource-variable/unbounded/wght.css';
+import '@fontsource-variable/anybody/standard.css';
 import '@fontsource-variable/onest/wght.css';
-import '@fontsource-variable/martian-mono/wght.css';
 import './styles.css';
 import App from './App.jsx';
 

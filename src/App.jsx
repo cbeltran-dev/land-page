@@ -1,197 +1,128 @@
 import { useEffect, useRef, useState } from 'react';
 import Lenis from 'lenis';
+import Art from './Art.jsx';
+import { BEYOND, CONTACT, PATH, PROFILE, PROJECTS, ROLE, TOOLS, WORK } from './content.js';
 
-const MAIL = 'hire@cbeltran.dev';
 const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
-const GATES = ['Filtro JWT', 'Roles', 'Servicio', 'Base de datos'];
-const LOTS = [20, 30, 25];
-
-/* Título que se levanta palabra por palabra en 3D */
-function Rise({ as: T = 'h2', children }) {
-  return (
-    <T className="rise" aria-label={children}>
-      {children.split(' ').map((w, i) => <span key={i} aria-hidden="true"><i style={{ '--i': i }}>{w}</i>{' '}</span>)}
-    </T>
-  );
-}
-
-/* Panel 2.5D: se inclina con el puntero y sus hijos .z1/.z2 flotan a distinta altura */
-function Tilt({ className = '', children }) {
-  const ref = useRef();
-  const move = e => {
-    if (still || e.pointerType !== 'mouse') return;
-    const r = ref.current.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
-    ref.current.style.cssText = `--rx:${(0.5 - y) * 12}deg;--ry:${(x - 0.5) * 14}deg;--mx:${x * 100}%;--my:${y * 100}%`;
-  };
-  return (
-    <div className="scene3d" onPointerMove={move} onPointerLeave={() => { ref.current.style.cssText = ''; }}>
-      <div ref={ref} className={'panel ' + className}>{children}</div>
-    </div>
-  );
-}
-
-const Mail = ({ children = 'Escríbeme' }) => <a className="btn main" href={`mailto:${MAIL}`}><span>{children}</span></a>;
-const Tech = ({ list }) => <ul className="tech" aria-label="Tecnologías">{list.map((t, i) => <li key={t} style={{ '--i': i }}>{t}</li>)}</ul>;
-const Keys = ({ list, off }) => <ul className={'keys' + (off ? ' off' : '')}>{list.map((t, i) => <li key={t} style={{ '--i': i }}><span>{t}</span></li>)}</ul>;
-
-function Request({ onCut }) {
-  const [token, setToken] = useState(true), [role, setRole] = useState(true);
-  const cut = !token ? 0 : !role ? 1 : -1;
-  useEffect(() => { onCut(cut); }, [cut]);
-  const [code, why] = {
-    '-1': ['200 OK', 'Token y rol válidos: la petición llega hasta la base de datos.'],
-    0: ['401 Unauthorized', 'Sin token: se corta en el filtro JWT.'],
-    1: ['403 Forbidden', 'Falta el rol: se corta antes del servicio.'],
-  }[cut];
-  return (
-    <Tilt className="request">
-      <p className="mono z1">DELETE /peliculas/42</p>
-      <div className="switches z1">
-        <button role="switch" aria-checked={token} onClick={() => setToken(!token)}>Enviar token</button>
-        <button role="switch" aria-checked={role} onClick={() => setRole(!role)}>Rol de administrador</button>
-      </div>
-      <div className="result z2" role="status"><b className="mono" key={code}>{code}</b><p>{why}</p></div>
-      <p className="note">Simulación en tu navegador, no una API real.</p>
-    </Tilt>
-  );
-}
-
-function Fifo({ onChange }) {
-  const [left, setLeft] = useState(LOTS), [msg, setMsg] = useState('Primero sale lo que entró primero.');
-  useEffect(() => { onChange(left); }, [left]);
-  const sell = () => {
-    let need = 15; const used = [];
-    const next = left.map((q, i) => { const t = Math.min(q, need); need -= t; if (t) used.push(`${t} del lote ${i + 1}`); return q - t; });
-    setLeft(next);
-    setMsg(used.length ? `Salen ${used.join(' y ')}.` : 'No queda stock. Reinicia para volver a probar.');
-  };
-  return (
-    <Tilt className="fifo">
-      <h3 className="z1">Lotes FIFO</h3>
-      <dl className="z2">{left.map((q, i) => <div key={i}><dt>Lote {i + 1}</dt><dd key={q}>{q}</dd></div>)}</dl>
-      <p className="msg" role="status">{msg}</p>
-      <div className="cta z1">
-        <button className="btn main" onClick={sell}><span>Vender 15 sacos</span></button>
-        <button className="btn" onClick={() => { setLeft(LOTS); setMsg('Primero sale lo que entró primero.'); }}><span>Reiniciar</span></button>
-      </div>
-      <p className="note">Explicación del concepto con datos de ejemplo. No es una captura del sistema.</p>
-    </Tilt>
-  );
-}
+const mail = `mailto:${CONTACT.mail}`;
+const clamp = v => Math.max(0, Math.min(1, v));
+const Letters = ({ children }) => [...children].map((c, i) => <span key={i} style={{ '--i': i, '--c': i - (children.length - 1) / 2 }}>{c}</span>);
 
 function Copy() {
   const [txt, setTxt] = useState('Copiar correo');
   const copy = async () => {
-    try { await navigator.clipboard.writeText(MAIL); setTxt('Correo copiado'); } catch { setTxt('Cópialo aquí abajo'); }
+    try { await navigator.clipboard.writeText(CONTACT.mail); setTxt('Correo copiado'); } catch { setTxt(CONTACT.mail); }
     setTimeout(() => setTxt('Copiar correo'), 2500);
   };
   return <button className="btn" onClick={copy}><span aria-live="polite">{txt}</span></button>;
 }
 
 export default function App() {
-  const canvas = useRef(), labels = useRef([]), api = useRef(), pending = useRef({ cut: -1, lots: LOTS });
+  const canvas = useRef(), sun = useRef(), api = useRef();
   const [paused, setPaused] = useState(false);
 
   useEffect(() => {
-    const sections = [...document.querySelectorAll('main>section')];
-    const io = new IntersectionObserver(es => es.forEach(e => e.isIntersecting && e.target.classList.add('in')), { threshold: 0.12 });
-    document.querySelectorAll('.body').forEach(s => io.observe(s));
-    const lenis = still ? null : new Lenis({ autoRaf: true, anchors: true, lerp: 0.11 });
+    const root = document.documentElement, sections = [...document.querySelectorAll('main>section')];
+    const io = new IntersectionObserver(es => es.forEach(e => e.isIntersecting && e.target.classList.add('in')), { threshold: 0.2 });
+    document.querySelectorAll('.show').forEach(s => io.observe(s));
+    const lenis = still ? null : new Lenis({ autoRaf: true, anchors: true, lerp: 0.09 });
 
-    // Cada bloque de texto entra y sale con perspectiva según el scroll
-    let raf;
-    const wide = matchMedia('(min-width:861px)');
+    const words = [...document.querySelectorAll('.manifesto i')], manifesto = document.querySelector('#perfil');
+    const plates = [...document.querySelectorAll('.plate')], name = document.querySelector('.cover h1');
+    let raf, mx = 0, my = 0, x = 0, y = 0;
+    const move = e => { if (e.pointerType === 'mouse') { mx = e.clientX / innerWidth - 0.5; my = e.clientY / innerHeight - 0.5; } };
     const loop = () => {
       raf = requestAnimationFrame(loop);
       const h = innerHeight;
-      sections.forEach(s => {
-        const r = s.getBoundingClientRect();
-        if (r.bottom < -h || r.top > 2 * h) return;
-        const p = wide.matches ? (r.top + r.height / 2 - h / 2) / h : 0;
-        const d = Math.sign(p) * Math.max(0, Math.abs(p) - 0.12);
-        s.style.setProperty('--p', Math.max(-1, Math.min(1, d)).toFixed(3));
+      x += (mx - x) * 0.06; y += (my - y) * 0.06;
+      root.style.setProperty('--x', x.toFixed(4)); root.style.setProperty('--y', y.toFixed(4));
+      name.style.setProperty('--p', clamp(scrollY / h).toFixed(3));
+      const m = manifesto.getBoundingClientRect(), q = clamp((h * 0.45 - m.top) / (m.height - h * 0.75));
+      words.forEach((w, i) => { w.style.opacity = 0.14 + 0.86 * clamp(q * (words.length + 3) - i); });
+      // Cada proyecto se aleja cuando el siguiente se le pone delante
+      plates.forEach((el, i) => {
+        const next = plates[i + 1], r = el.getBoundingClientRect();
+        el.style.setProperty('--away', next ? clamp(1 - (next.getBoundingClientRect().top - r.top) / h).toFixed(3) : 0);
+        el.style.setProperty('--enter', clamp(r.top / h).toFixed(3));
       });
     };
-    if (!still) loop();
+    if (!still) { addEventListener('pointermove', move); loop(); }
 
     let dead = false;
     import('./scene.js').then(({ createScene }) => {
       if (dead) return;
-      api.current = createScene(canvas.current, { sections, labels: labels.current, still });
-      if (pending.current.cut !== -1) api.current.setCut(pending.current.cut);
-      if (pending.current.lots !== LOTS) api.current.setLots(pending.current.lots);
+      api.current = createScene(canvas.current, { sections, sun: sun.current, still });
       canvas.current.classList.add('on');
-    }).catch(e => { document.documentElement.classList.add('no3d'); console.warn('Sin WebGL: la página sigue funcionando sin la escena 3D.', e); });
-    return () => { dead = true; cancelAnimationFrame(raf); io.disconnect(); lenis?.destroy(); api.current?.destroy(); };
+    }).catch(e => { root.classList.add('no3d'); console.warn('Sin WebGL: la página sigue funcionando sin la escena 3D.', e); });
+    return () => { dead = true; cancelAnimationFrame(raf); removeEventListener('pointermove', move); io.disconnect(); lenis?.destroy(); api.current?.destroy(); };
   }, []);
 
-  const onCut = n => { pending.current.cut = n; api.current?.setCut(n); };
-  const onLots = l => { pending.current.lots = l; api.current?.setLots(l); };
+  const call = b => () => api.current?.setCall(b);
   const pause = () => { api.current?.setPaused(!paused); setPaused(!paused); };
 
   return <>
     <a className="skip" href="#contenido">Saltar al contenido</a>
+    <div className="sun" ref={sun} aria-hidden="true" />
     <canvas ref={canvas} aria-hidden="true" />
-    <div className="labels" aria-hidden="true">{GATES.map((g, i) => <span key={g} ref={el => { labels.current[i] = el; }}>{g}</span>)}</div>
 
     <header>
       <a className="name" href="#inicio">César Beltrán</a>
-      <nav aria-label="Secciones"><a href="#proyectos">Proyectos</a><a href="#ensenanza">Enseñanza</a><a href="#tecnologias">Tecnologías</a></nav>
-      <Mail />
+      <nav aria-label="Secciones"><a href="#perfil">Perfil</a><a href="#obra">Proyectos</a><a href="#trayectoria">Trayectoria</a></nav>
+      <a className="write" href={mail}>Escríbeme</a>
     </header>
 
     <main id="contenido">
-      <section id="inicio"><div className="body">
-        <Rise as="h1">Construyo backends en Java y enseño a construirlos.</Rise>
-        <p className="lead">Soy César Beltrán, desarrollador en Huancayo, Perú. Trabajo con Spring Boot y soy tutor de Java en CodiGo by Tecsup.</p>
-        <div className="cta"><Mail /><a className="btn" href="#proyectos"><span>Ver proyectos</span></a></div>
-        <Request onCut={onCut} />
-      </div></section>
-
-      <section id="proyectos" className="right"><div className="body">
-        <Rise>CineHub</Rise>
-        <p className="lead">Catálogo de películas con usuarios, roles y valoraciones. Cinco entidades relacionadas, filtros JWT, endpoints públicos y protegidos, y un frontend en React conectado a la API.</p>
-        <Tech list={['Java', 'Spring Boot', 'Spring Security', 'PostgreSQL', 'React', 'Docker']} />
-      </div></section>
-
-      <section id="sgiv"><div className="body">
-        <Rise>SGIV, inventario y ventas</Rise>
-        <p className="state">En desarrollo</p>
-        <p className="lead">Un negocio familiar de alimento balanceado registra hoy sus operaciones en un cuaderno. Estoy diseñando el sistema que lo reemplazará: lotes FIFO, Kardex, ventas al crédito y cierre de caja diario.</p>
-        <Tech list={['Spring Boot', 'PostgreSQL', 'React']} />
-        <Fifo onChange={onLots} />
-      </div></section>
-
-      <section id="tienda" className="right"><div className="body">
-        <Rise>Tienda</Rise>
-        <p className="lead">API REST por capas para profundizar en Spring Boot: permisos por rol, manejo global de excepciones, paginación y caché con Redis.</p>
-        <Tech list={['Java 17', 'Spring Security', 'PostgreSQL', 'Redis', 'MongoDB']} />
-      </div></section>
-
-      <section id="ensenanza"><div className="body">
-        <Rise>Si lo puedo explicar, lo entiendo.</Rise>
-        <p className="lead">Doy tutorías individuales y grupales en CodiGo by Tecsup, desde programación orientada a objetos hasta Spring Boot avanzado. Llegué como alumno del bootcamp y un docente me recomendó como tutor.</p>
-        <Tilt className="course">
-          <p className="hours z2"><b>14</b> horas</p>
-          <div className="z1"><h3>Productividad Exponencial con IA</h3>
-          <p>También dicto este taller virtual. Preparo las sesiones, las guías y las demostraciones.</p></div>
-        </Tilt>
-      </div></section>
-
-      <section id="tecnologias" className="full"><div className="body">
-        <Rise>Con qué trabajo</Rise>
-        <div className="cols">
-          <div><h3>Lo he usado en proyectos</h3><Keys list={['Java 17', 'Spring Boot', 'Spring Security', 'JWT', 'JPA/Hibernate', 'MapStruct', 'PostgreSQL', 'Redis', 'MongoDB', 'React', 'Tailwind CSS', 'Docker', 'Docker Compose', 'Maven']} /></div>
-          <div><h3>Lo estoy aprendiendo</h3><Keys off list={['Microservicios con Eureka y API Gateway', 'CQRS', 'RAG y agentes de IA']} /></div>
+      <section id="inicio" className="cover">
+        <h1 aria-label="César Beltrán"><span aria-hidden="true"><Letters>César</Letters></span><span aria-hidden="true"><Letters>Beltrán</Letters></span></h1>
+        <div className="front show">
+          <p className="role">{ROLE}</p>
+          <div className="cta"><a className="btn main" href={mail}>Escríbeme</a><a className="btn" href="#obra">Ver proyectos</a></div>
         </div>
+      </section>
+
+      <section id="perfil"><div className="hold">
+        <h2 className="manifesto" aria-label={PROFILE.phrase}>{PROFILE.phrase.split(' ').map((w, i) => <i key={i} aria-hidden="true">{w} </i>)}</h2>
+        <div className="show"><p className="lead">{PROFILE.text}</p>
+          <dl className="facts">{PROFILE.facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl></div>
       </div></section>
 
-      <section id="contacto"><div className="body">
-        <Rise>¿Buscas a alguien para tu backend?</Rise>
-        <p className="lead">Cuéntame qué estás construyendo.</p>
-        <div className="cta"><Mail /><Copy /></div>
-        <a className="mail" href={`mailto:${MAIL}`}>{MAIL}</a>
+      {WORK.map(w => (
+        <section key={w.id} id={w.id} className={'facet' + (w.right ? ' right' : '')}><div className="show">
+          <h2>{w.title}</h2>
+          <p className="lead">{w.text}</p>
+          <ul className="does">{w.list.map(l => <li key={l}>{l}</li>)}</ul>
+        </div></section>
+      ))}
+
+      <section id="obra" aria-label="Proyectos">
+        {PROJECTS.map(w => (
+          <article key={w.id} className={'plate ' + w.id}><div className="sheet">
+            <h2>{w.url ? <a href={w.url}>{w.name}</a> : w.name}</h2>
+            <Art id={w.id} />
+            <div className="about"><p className="line">{w.line}</p>
+              <dl>{w.rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl><small>{w.tech}</small></div>
+          </div></article>
+        ))}
+      </section>
+
+      <section id="trayectoria" className="facet"><div className="show">
+        <h2>De alumno a tutor, en el mismo lugar.</h2>
+        <ol className="path">{PATH.map(([k, v]) => <li key={k}><h3>{k}</h3><p>{v}</p></li>)}</ol>
       </div></section>
+
+      <section id="herramientas"><div className="show">
+        {TOOLS.map(t => <div key={t.title}><h2>{t.title}</h2><ul className={'words' + (t.off ? ' off' : '')}>{t.list.map(l => <li key={l}>{l}</li>)}</ul></div>)}
+        <div><h2>Y cuando cierro el editor</h2><p className="lead">{BEYOND}</p></div>
+      </div></section>
+
+      <section id="contacto">
+        <h2 className="show"><span>¿Hay alguien ahí?</span></h2>
+        <div className="end show">
+          <p className="lead">Si tienes un sistema por construir o algo que ordenar, cuéntame.</p>
+          <div className="cta" onPointerEnter={call(true)} onPointerLeave={call(false)} onFocus={call(true)} onBlur={call(false)}><a className="btn main" href={mail}>Escríbeme</a><Copy /></div>
+          <p className="nets"><a href={mail}>{CONTACT.mail}</a>{CONTACT.github && <a href={CONTACT.github}>GitHub</a>}{CONTACT.linkedin && <a href={CONTACT.linkedin}>LinkedIn</a>}</p>
+        </div>
+      </section>
     </main>
     <footer><span>César Beltrán. Huancayo, Perú.</span>{!still && <button onClick={pause}>{paused ? 'Reanudar animación' : 'Pausar animación'}</button>}</footer>
   </>;
